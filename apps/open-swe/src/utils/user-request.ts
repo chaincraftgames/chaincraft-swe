@@ -4,7 +4,6 @@ import {
   HumanMessage,
 } from "@langchain/core/messages";
 import { getMessageContentString } from "@openswe/shared/messages";
-import { extractContentWithoutDetailsFromIssueBody } from "./github/issue-messages.js";
 import { isLocalMode } from "@openswe/shared/open-swe/local-mode";
 import { GraphConfig } from "@openswe/shared/open-swe/types";
 import { shouldCreateIssue } from "./should-create-issue.js";
@@ -31,9 +30,8 @@ export function getInitialUserRequest(
     return "";
   }
 
-  const parsedContent = extractContentWithoutDetailsFromIssueBody(
-    getMessageContentString(initialMessage.content),
-  );
+  const parsedContent = getMessageContentString(initialMessage.content);
+  
   return options?.returnFullMessage
     ? new HumanMessage({
         ...initialMessage,
@@ -73,15 +71,12 @@ export function getRecentUserRequest(
     return "";
   }
 
-  const parsedContent = extractContentWithoutDetailsFromIssueBody(
-    getMessageContentString(recentUserMessage.content),
-  );
   return options?.returnFullMessage
     ? new HumanMessage({
         ...recentUserMessage,
-        content: parsedContent,
+        content: getMessageContentString(recentUserMessage.content),
       })
-    : parsedContent;
+    : getMessageContentString(recentUserMessage.content);
 }
 
 const DEFAULT_SINGLE_USER_REQUEST_PROMPT = `Here is the user's request:

@@ -30,8 +30,6 @@ import {
   isLocalMode,
   getLocalWorkingDirectory,
 } from "@openswe/shared/open-swe/local-mode";
-import { getMissingMessages } from "../../../../utils/github/issue-messages.js";
-import { getPlansFromIssue } from "../../../../utils/github/issue-task.js";
 import { createGrepTool } from "../../../../tools/grep.js";
 import { formatCustomRulesPrompt } from "../../../../utils/custom-rules.js";
 import { createScratchpadTool } from "../../../../tools/scratchpad.js";
@@ -44,7 +42,6 @@ import {
   trackCachePerformance,
 } from "../../../../utils/caching.js";
 import { createViewTool } from "../../../../tools/builtin-tools/view.js";
-import { shouldCreateIssue } from "../../../../utils/should-create-issue.js";
 import { shouldUseCustomFramework } from "../../../../utils/should-use-custom-framework.js";
 
 const logger = createLogger(LogLevel.INFO, "GeneratePlanningMessageNode");
@@ -141,18 +138,8 @@ export async function generateAction(
       : {}),
   });
 
-  const [missingMessages, { taskPlan: latestTaskPlan }] = shouldCreateIssue(
-    config,
-  )
-    ? await Promise.all([
-        getMissingMessages(state, config),
-        getPlansFromIssue(state, config),
-      ])
-    : [[], { taskPlan: null }];
-
   const inputMessages = filterMessagesWithoutContent([
-    ...state.messages,
-    ...missingMessages,
+    ...state.messages
   ]);
   if (!inputMessages.length) {
     throw new Error("No messages to process.");
@@ -168,7 +155,7 @@ export async function generateAction(
         content: formatSystemPrompt(
           {
             ...state,
-            taskPlan: latestTaskPlan ?? state.taskPlan,
+            taskPlan: state.taskPlan,
           },
           config,
         ),
@@ -187,8 +174,8 @@ export async function generateAction(
   });
 
   return {
-    messages: [...missingMessages, response],
-    ...(latestTaskPlan && { taskPlan: latestTaskPlan }),
+    messages: [response],
+    ...(state.taskPlan && { taskPlan: state.taskPlan }),
     tokenData: trackCachePerformance(response, modelName),
   };
 }

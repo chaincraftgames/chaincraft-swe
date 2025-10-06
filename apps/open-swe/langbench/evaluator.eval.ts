@@ -4,7 +4,7 @@ import { Daytona, Sandbox } from "@daytonaio/sdk";
 import { createLogger, LogLevel } from "../src/utils/logger.js";
 import { DEFAULT_SANDBOX_CREATE_PARAMS } from "../src/constants.js";
 import { readFileSync } from "fs";
-import { cloneRepo, checkoutFilesFromCommit } from "../src/utils/github/git.js";
+import { cloneRepo } from "../src/utils/github/git.js";
 import { TargetRepository } from "@openswe/shared/open-swe/types";
 import { getRepoAbsolutePath } from "@openswe/shared/git";
 import { setupEnv } from "../src/utils/env-setup.js";
@@ -78,28 +78,13 @@ async function processPR(prData: PRData): Promise<PRProcessResult> {
       throw new Error("GITHUB_PAT environment variable is required");
     }
 
-    await cloneRepo(sandbox, targetRepository, {
-      githubInstallationToken: githubToken,
-    });
+    await cloneRepo(sandbox, targetRepository);
 
     // Setup Python environment
     logger.info("Setting up Python environment...");
     const envSetupSuccess = await setupEnv(sandbox, repoDir);
     if (!envSetupSuccess) {
       logger.warn("Failed to setup Python environment, continuing anyway");
-    }
-
-    // Checkout test files from the merge commit to get the updated test files
-    if (testFiles.length > 0) {
-      logger.info(
-        `Checking out test files from merge commit: ${prData.mergeCommitSha}`,
-      );
-      await checkoutFilesFromCommit({
-        sandbox,
-        repoDir,
-        commitSha: prData.mergeCommitSha,
-        filePaths: testFiles,
-      });
     }
 
     // Run tests on detected test files

@@ -16,10 +16,6 @@ import {
   TaskPlan,
 } from "@openswe/shared/open-swe/types";
 import {
-  checkoutBranchAndCommit,
-  getChangedFilesStatus,
-} from "../../../utils/github/git.js";
-import {
   safeSchemaToString,
   safeBadArgsError,
 } from "../../../utils/zod-to-string.js";
@@ -35,18 +31,9 @@ import { isLocalMode } from "@openswe/shared/open-swe/local-mode";
 import { createGrepTool } from "../../../tools/grep.js";
 import { getMcpTools } from "../../../utils/mcp-client.js";
 import { shouldDiagnoseError } from "../../../utils/tool-message-error.js";
-import { getGitHubTokensFromConfig } from "../../../utils/github-tokens.js";
 import { processToolCallContent } from "../../../utils/tool-output-processing.js";
-import { getActiveTask } from "@openswe/shared/open-swe/tasks";
 import { createPullRequestToolCallMessage } from "../../../utils/message/create-pr-message.js";
 import { filterUnsafeCommands } from "../../../utils/command-evaluation.js";
-import { getRepoAbsolutePath } from "@openswe/shared/git";
-import {
-  createReplyToCommentTool,
-  createReplyToReviewCommentTool,
-  createReplyToReviewTool,
-  shouldIncludeReviewCommentTool,
-} from "../../../tools/reply-to-review-comment.js";
 
 const logger = createLogger(LogLevel.INFO, "TakeAction");
 
@@ -89,13 +76,6 @@ export async function takeAction(
     getURLContentTool,
     searchDocumentForTool,
     writeDefaultTsConfigTool,
-    ...(shouldIncludeReviewCommentTool(state, config)
-      ? [
-          createReplyToReviewCommentTool(state, config),
-          createReplyToCommentTool(state, config),
-          createReplyToReviewTool(state, config),
-        ]
-      : []),
     ...mcpTools,
   ];
   const toolsMap = Object.fromEntries(
@@ -241,35 +221,6 @@ export async function takeAction(
   let branchName: string | undefined = state.branchName;
   let pullRequestNumber: number | undefined;
   let updatedTaskPlan: TaskPlan | undefined;
-
-  if (!isLocalMode(config)) {
-    const repoPath = getRepoAbsolutePath(state.targetRepository);
-    const changedFiles = await getChangedFilesStatus(repoPath, sandbox, config);
-
-    if (changedFiles.length > 0) {
-      logger.info(`Has ${changedFiles.length} changed files. Committing.`, {
-        changedFiles,
-      });
-
-      const { githubInstallationToken } = getGitHubTokensFromConfig(config);
-      const result = await checkoutBranchAndCommit(
-        config,
-        state.targetRepository,
-        sandbox,
-        {
-          branchName,
-          githubInstallationToken,
-          taskPlan: state.taskPlan,
-          githubIssueId: state.githubIssueId,
-        },
-      );
-      branchName = result.branchName;
-      pullRequestNumber = result.updatedTaskPlan
-        ? getActiveTask(result.updatedTaskPlan)?.pullRequestNumber
-        : undefined;
-      updatedTaskPlan = result.updatedTaskPlan;
-    }
-  }
 
   const shouldRouteDiagnoseNode = shouldDiagnoseError([
     ...state.internalMessages,

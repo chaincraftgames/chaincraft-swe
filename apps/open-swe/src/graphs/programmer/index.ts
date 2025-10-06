@@ -9,7 +9,7 @@ import {
   generateAction,
   takeAction,
   generateConclusion,
-  openPullRequest,
+  // Removed: openPullRequest - GitHub-specific
   diagnoseError,
   requestHelp,
   updatePlan,
@@ -142,7 +142,7 @@ const workflow = new StateGraph(GraphAnnotation, GraphConfiguration)
     ],
   })
   .addNode("generate-conclusion", generateConclusion, {
-    ends: ["open-pr", END],
+    ends: [END], // Removed: "open-pr" - GitHub-specific
   })
   .addNode("request-help", requestHelp, {
     ends: ["generate-action", END],
@@ -151,7 +151,7 @@ const workflow = new StateGraph(GraphAnnotation, GraphConfiguration)
     ends: ["generate-conclusion", "reviewer-subgraph"],
   })
   .addNode("reviewer-subgraph", reviewerGraph)
-  .addNode("open-pr", openPullRequest)
+  // Removed: .addNode("open-pr", openPullRequest) - GitHub-specific
   .addNode("diagnose-error", diagnoseError)
   .addNode("summarize-history", summarizeHistory)
   .addEdge(START, "initialize")
@@ -170,8 +170,8 @@ const workflow = new StateGraph(GraphAnnotation, GraphConfiguration)
     "generate-conclusion",
     "generate-action",
   ])
-  .addEdge("summarize-history", "generate-action")
-  .addEdge("open-pr", END);
+  .addEdge("summarize-history", "generate-action");
+  // Removed: .addEdge("open-pr", END); - GitHub-specific
 
 // Zod types are messed up
 export const graph = workflow.compile() as any;

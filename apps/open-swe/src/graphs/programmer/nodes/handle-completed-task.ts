@@ -6,7 +6,6 @@ import {
   GraphUpdate,
 } from "@openswe/shared/open-swe/types";
 import { Command } from "@langchain/langgraph";
-import { isLocalMode } from "@openswe/shared/open-swe/local-mode";
 import {
   completePlanItem,
   getActivePlanItems,
@@ -17,7 +16,6 @@ import {
   getRemainingPlanItems,
 } from "../../../utils/current-task.js";
 import { isAIMessage, ToolMessage } from "@langchain/core/messages";
-import { addTaskPlanToIssue } from "../../../utils/github/issue-task.js";
 import { createMarkTaskCompletedToolFields } from "@openswe/shared/open-swe/tools";
 import {
   calculateConversationHistoryTokenCount,
@@ -25,13 +23,12 @@ import {
   MAX_INTERNAL_TOKENS,
 } from "../../../utils/tokens.js";
 import { z } from "zod";
-import { shouldCreateIssue } from "../../../utils/should-create-issue.js";
 
 const logger = createLogger(LogLevel.INFO, "HandleCompletedTask");
 
 export async function handleCompletedTask(
   state: GraphState,
-  config: GraphConfig,
+  _config: GraphConfig,
 ): Promise<Command> {
   const markCompletedTool = createMarkTaskCompletedToolFields();
   const markCompletedMessage =
@@ -88,19 +85,6 @@ export async function handleCompletedTask(
     currentTask.index,
     summary,
   );
-  // Update the github issue to reflect this task as completed.
-  if (!isLocalMode(config) && shouldCreateIssue(config)) {
-    await addTaskPlanToIssue(
-      {
-        githubIssueId: state.githubIssueId,
-        targetRepository: state.targetRepository,
-      },
-      config,
-      updatedPlanTasks,
-    );
-  } else {
-    logger.info("Skipping GitHub issue update in local mode");
-  }
 
   const commandUpdate: GraphUpdate = {
     messages: newMessages,

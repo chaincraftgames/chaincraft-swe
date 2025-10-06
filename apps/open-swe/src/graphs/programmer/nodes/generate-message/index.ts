@@ -19,7 +19,6 @@ import {
   createUpdatePlanToolFields,
   createGetURLContentTool,
   createSearchDocumentForTool,
-  createWriteDefaultTsConfigTool,
 } from "../../../../tools/index.js";
 import { formatPlanPrompt } from "../../../../utils/plan-prompt.js";
 import { stopSandbox } from "../../../../utils/sandbox.js";
@@ -37,8 +36,6 @@ import {
   CUSTOM_FRAMEWORK_PROMPT,
 } from "./prompt.js";
 import { getRepoAbsolutePath } from "@openswe/shared/git";
-import { getMissingMessages } from "../../../../utils/github/issue-messages.js";
-import { getPlansFromIssue } from "../../../../utils/github/issue-task.js";
 import { createGrepTool } from "../../../../tools/grep.js";
 import { createInstallDependenciesTool } from "../../../../tools/install-dependencies.js";
 import { formatCustomRulesPrompt } from "../../../../utils/custom-rules.js";
@@ -60,13 +57,6 @@ import {
   HumanMessage,
 } from "@langchain/core/messages";
 import { BindToolsInput } from "@langchain/core/language_models/chat_models";
-import { shouldCreateIssue } from "../../../../utils/should-create-issue.js";
-import {
-  createReplyToReviewCommentTool,
-  createReplyToCommentTool,
-  shouldIncludeReviewCommentTool,
-  createReplyToReviewTool,
-} from "../../../../tools/reply-to-review-comment.js";
 import { shouldUseCustomFramework } from "../../../../utils/should-use-custom-framework.js";
 
 const logger = createLogger(LogLevel.INFO, "GenerateMessageNode");
@@ -202,14 +192,6 @@ async function createToolsAndPrompt(
     createInstallDependenciesTool(state, config),
     createMarkTaskCompletedToolFields(),
     createSearchDocumentForTool(state, config),
-    createWriteDefaultTsConfigTool(state, config),
-    ...(shouldIncludeReviewCommentTool(state, config)
-      ? [
-          createReplyToReviewCommentTool(state, config),
-          createReplyToCommentTool(state, config),
-          createReplyToReviewTool(state, config),
-        ]
-      : []),
     ...mcpTools,
   ];
 
@@ -309,21 +291,12 @@ export async function generateAction(
   const markTaskCompletedTool = createMarkTaskCompletedToolFields();
   const isAnthropicModel = modelName.includes("claude-");
 
-  const [missingMessages, { taskPlan: latestTaskPlan }] = shouldCreateIssue(
-    config,
-  )
-    ? await Promise.all([
-        getMissingMessages(state, config),
-        getPlansFromIssue(state, config),
-      ])
-    : [[], { taskPlan: null }];
-
   const { providerTools, providerMessages } = await createToolsAndPrompt(
     state,
     config,
     {
-      latestTaskPlan,
-      missingMessages,
+      latestTaskPlan: null,
+      missingMessages: [],
     },
   );
 
@@ -382,12 +355,11 @@ export async function generateAction(
     })) || []),
   });
 
-  const newMessagesList = [...missingMessages, response];
+  const newMessagesList = [response];
   return {
     messages: newMessagesList,
     internalMessages: newMessagesList,
     ...(newSandboxSessionId && { sandboxSessionId: newSandboxSessionId }),
-    ...(latestTaskPlan && { taskPlan: latestTaskPlan }),
     tokenData: trackCachePerformance(response, modelName),
   };
 }

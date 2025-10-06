@@ -113,10 +113,7 @@ export async function evaluator(inputs: {
   const sandbox = await daytonaInstance.create(DEFAULT_SANDBOX_CREATE_PARAMS);
 
   try {
-    await cloneRepo(sandbox, output.targetRepository, {
-      githubInstallationToken: githubToken,
-      stateBranchName: solutionBranch,
-    });
+    await cloneRepo(sandbox, output.targetRepository);
 
     const absoluteRepoDir = getRepoAbsolutePath(output.targetRepository);
 

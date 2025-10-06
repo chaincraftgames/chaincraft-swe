@@ -2,7 +2,6 @@ import { Daytona, Sandbox, SandboxState } from "@daytonaio/sdk";
 import { createLogger, LogLevel } from "./logger.js";
 import { GraphConfig, TargetRepository } from "@openswe/shared/open-swe/types";
 import { DEFAULT_SANDBOX_CREATE_PARAMS } from "../constants.js";
-import { getGitHubTokensFromConfig } from "./github-tokens.js";
 import { cloneRepo } from "./github/git.js";
 import { FAILED_TO_GENERATE_TREE_MESSAGE, getCodebaseTree } from "./tree.js";
 import { isLocalMode } from "@openswe/shared/open-swe/local-mode";
@@ -90,7 +89,7 @@ async function createSandbox(attempt: number): Promise<Sandbox | null> {
 export async function getSandboxWithErrorHandling(
   sandboxSessionId: string | undefined,
   targetRepository: TargetRepository,
-  branchName: string,
+  _branchName: string,
   config: GraphConfig,
 ): Promise<{
   sandbox: Sandbox;
@@ -159,13 +158,8 @@ export async function getSandboxWithErrorHandling(
       throw new Error("Failed to create sandbox after 3 attempts");
     }
 
-    const { githubInstallationToken } = getGitHubTokensFromConfig(config);
-
     // Clone repository
-    await cloneRepo(sandbox, targetRepository, {
-      githubInstallationToken,
-      stateBranchName: branchName,
-    });
+    await cloneRepo(sandbox, targetRepository);
 
     // Get codebase tree
     const codebaseTree = await getCodebaseTree(

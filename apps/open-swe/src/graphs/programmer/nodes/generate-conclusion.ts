@@ -15,7 +15,6 @@ import {
   getActivePlanItems,
   getActiveTask,
 } from "@openswe/shared/open-swe/tasks";
-import { addTaskPlanToIssue } from "../../../utils/github/issue-task.js";
 import { trackCachePerformance } from "../../../utils/caching.js";
 import { getModelManager } from "../../../utils/llms/model-manager.js";
 import { isLocalMode } from "@openswe/shared/open-swe/local-mode";
@@ -78,18 +77,6 @@ Given all of this, please respond with the concise conclusion. Do not include an
     activeTaskId,
     getMessageContentString(response.content),
   );
-
-  // Update the github issue to include the new overall task summary (only if not in local mode)
-  if (!isLocalMode(config) && state.githubIssueId) {
-    await addTaskPlanToIssue(
-      {
-        githubIssueId: state.githubIssueId,
-        targetRepository: state.targetRepository,
-      },
-      config,
-      updatedTaskPlan,
-    );
-  }
 
   const graphUpdate: GraphUpdate = {
     messages: [response],

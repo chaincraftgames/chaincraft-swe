@@ -2,7 +2,7 @@ export * from "./generate-message/index.js";
 export * from "./take-action.js";
 export * from "./handle-completed-task.js";
 export * from "./generate-conclusion.js";
-export * from "./open-pr.js";
+// Removed: export * from "./open-pr.js"; - GitHub-specific
 export * from "./diagnose-error.js";
 export * from "./request-help.js";
 export * from "./update-plan.js";

@@ -14,8 +14,7 @@ import {
   createCodeReviewMarkTaskCompletedFields,
   createCodeReviewMarkTaskNotCompleteFields,
 } from "@openswe/shared/open-swe/tools";
-import { isLocalMode } from "@openswe/shared/open-swe/local-mode";
-import { createLogger, LogLevel } from "../../../utils/logger.js";
+// import { createLogger, LogLevel } from "../../../utils/logger.js";
 
 import {
   loadModel,
@@ -24,7 +23,6 @@ import {
 import { LLMTask } from "@openswe/shared/open-swe/llm-task";
 import { GraphConfig, PlanItem } from "@openswe/shared/open-swe/types";
 import { z } from "zod";
-import { addTaskPlanToIssue } from "../../../utils/github/issue-task.js";
 import { getMessageString } from "../../../utils/message/content.js";
 import {
   AIMessage,
@@ -35,9 +33,8 @@ import {
 import { trackCachePerformance } from "../../../utils/caching.js";
 import { getModelManager } from "../../../utils/llms/model-manager.js";
 import { createScratchpadTool } from "../../../tools/scratchpad.js";
-import { shouldCreateIssue } from "../../../utils/should-create-issue.js";
 
-const logger = createLogger(LogLevel.INFO, "FinalReview");
+// const logger = createLogger(LogLevel.INFO, "FinalReview");
 
 const SYSTEM_PROMPT = `You are a code reviewer for a software engineer working on a large codebase.
 
@@ -192,19 +189,6 @@ export async function finalReview(
     newPlanItemsList,
     "agent",
   );
-
-  if (!isLocalMode(config) && shouldCreateIssue(config)) {
-    await addTaskPlanToIssue(
-      {
-        githubIssueId: state.githubIssueId,
-        targetRepository: state.targetRepository,
-      },
-      config,
-      updatedTaskPlan,
-    );
-  } else {
-    logger.info("Skipping GitHub issue update in local mode");
-  }
 
   const toolMessage = new ToolMessage({
     id: uuidv4(),

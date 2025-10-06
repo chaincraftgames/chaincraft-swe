@@ -9,20 +9,15 @@ import { HumanInterrupt, HumanResponse } from "@langchain/langgraph/prebuilt";
 import { END, interrupt, Command } from "@langchain/langgraph";
 import {
   DO_NOT_RENDER_ID_PREFIX,
-  GITHUB_USER_LOGIN_HEADER,
 } from "@openswe/shared/constants";
 import {
   getSandboxWithErrorHandling,
   stopSandbox,
 } from "../../../utils/sandbox.js";
-import { getOpenSweAppUrl } from "../../../utils/url-helpers.js";
 import {
   CustomNodeEvent,
   REQUEST_HELP_NODE_ID,
 } from "@openswe/shared/open-swe/custom-node-events";
-import { postGitHubIssueComment } from "../../../utils/github/plan.js";
-import { shouldCreateIssue } from "../../../utils/should-create-issue.js";
-import { isLocalMode } from "@openswe/shared/open-swe/local-mode";
 
 const constructDescription = (helpRequest: string): string => {
   return `The agent has requested help. Here is the help request:
@@ -60,39 +55,6 @@ export async function requestHelp(
   const threadId = config.configurable?.thread_id;
   if (!threadId) {
     throw new Error("Thread ID not found in config");
-  }
-
-  if (!isLocalMode(config) && shouldCreateIssue(config)) {
-    const userLogin = config.configurable?.[GITHUB_USER_LOGIN_HEADER];
-    const userTag = userLogin ? `@${userLogin} ` : "";
-    const runUrl = getOpenSweAppUrl(threadId);
-
-    const commentBody = runUrl
-      ? `### 🤖 Open SWE Needs Help
-
-${userTag}I've encountered a situation where I need human assistance to continue.
-
-**Help Request:**
-${toolCall.args.help_request}
-
-You can view and respond to this request in the [Open SWE interface](${runUrl}).
-
-Please provide guidance so I can continue working on this issue.`
-      : `### 🤖 Open SWE Needs Help
-
-${userTag}I've encountered a situation where I need human assistance to continue.
-
-**Help Request:**
-${toolCall.args.help_request}
-
-Please check the Open SWE interface to respond to this request.`;
-
-    await postGitHubIssueComment({
-      githubIssueId: state.githubIssueId,
-      targetRepository: state.targetRepository,
-      commentBody,
-      config,
-    });
   }
 
   const interruptInput: HumanInterrupt = {

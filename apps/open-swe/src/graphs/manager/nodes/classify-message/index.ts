@@ -6,9 +6,7 @@ import {
 import { createLangGraphClient } from "../../../../utils/langgraph-client.js";
 import {
   BaseMessage,
-  HumanMessage,
   isHumanMessage,
-  RemoveMessage,
 } from "@langchain/core/messages";
 import { z } from "zod";
 import {
@@ -18,20 +16,8 @@ import {
 import { LLMTask } from "@openswe/shared/open-swe/llm-task";
 import { Command, END } from "@langchain/langgraph";
 import { getMessageContentString } from "@openswe/shared/messages";
-import {
-  createIssue,
-  createIssueComment,
-} from "../../../../utils/github/api.js";
-import { getGitHubTokensFromConfig } from "../../../../utils/github-tokens.js";
-import { createIssueFieldsFromMessages } from "../../utils/generate-issue-fields.js";
-import {
-  extractContentWithoutDetailsFromIssueBody,
-  extractIssueTitleAndContentFromMessage,
-  formatContentForIssueBody,
-} from "../../../../utils/github/issue-messages.js";
 import { getDefaultHeaders } from "../../../../utils/default-headers.js";
 import { BASE_CLASSIFICATION_SCHEMA } from "./schemas.js";
-import { getPlansFromIssue } from "../../../../utils/github/issue-task.js";
 import { HumanResponse } from "@langchain/langgraph/prebuilt";
 import {
   OPEN_SWE_STREAM_MODE,
@@ -87,18 +73,14 @@ export async function classifyMessage(
   const programmerStatus = programmerThread?.status ?? "not_started";
   const plannerStatus = plannerThread?.status ?? "not_started";
 
-  // If the githubIssueId is defined, fetch the most recent task plan (if exists). Otherwise fallback to state task plan
-  const issuePlans = state.githubIssueId
-    ? await getPlansFromIssue(state, config)
-    : null;
-  const taskPlan = issuePlans?.taskPlan ?? state.taskPlan;
+  const taskPlan = state.taskPlan;
 
   const { prompt, schema } = createClassificationPromptAndToolSchema({
     programmerStatus,
     plannerStatus,
     messages: state.messages,
     taskPlan,
-    proposedPlan: issuePlans?.proposedPlan ?? undefined,
+    proposedPlan: undefined,
     requestSource: userMessage.additional_kwargs?.requestSource as
       | RequestSource
       | undefined,
@@ -129,9 +111,7 @@ export async function classifyMessage(
     },
     {
       role: "user",
-      content: extractContentWithoutDetailsFromIssueBody(
-        getMessageContentString(userMessage.content),
-      ),
+      content: getMessageContentString(userMessage.content),
     },
   ]);
 
@@ -220,96 +200,10 @@ export async function classifyMessage(
     );
   }
 
-  const { githubAccessToken } = getGitHubTokensFromConfig(config);
-  let githubIssueId = state.githubIssueId;
-
   const newMessages: BaseMessage[] = [response];
 
   // If it's not a no_op, ensure there is a GitHub issue with the user's request.
-  if (!githubIssueId) {
-    const { title } = await createIssueFieldsFromMessages(
-      state.messages,
-      config.configurable,
-    );
-    const { content: body } = extractIssueTitleAndContentFromMessage(
-      getMessageContentString(userMessage.content),
-    );
-
-    const newIssue = await createIssue({
-      owner: state.targetRepository.owner,
-      repo: state.targetRepository.repo,
-      title,
-      body: formatContentForIssueBody(body),
-      githubAccessToken,
-    });
-    if (!newIssue) {
-      throw new Error("Failed to create issue.");
-    }
-    githubIssueId = newIssue.number;
-    // Ensure we remove the old message, and replace it with an exact copy,
-    // but with the issue ID & isOriginalIssue set in additional_kwargs.
-    newMessages.push(
-      ...[
-        new RemoveMessage({
-          id: userMessage.id ?? "",
-        }),
-        new HumanMessage({
-          ...userMessage,
-          additional_kwargs: {
-            githubIssueId: githubIssueId,
-            isOriginalIssue: true,
-          },
-        }),
-      ],
-    );
-  } else if (
-    githubIssueId &&
-    state.messages.filter(isHumanMessage).length > 1
-  ) {
-    // If there already is a GitHub issue ID in state, and multiple human messages, add any
-    // human messages to the issue which weren't already added.
-    const messagesNotInIssue = state.messages
-      .filter(isHumanMessage)
-      .filter((message) => {
-        // If the message doesn't contain `githubIssueId` in additional kwargs, it hasn't been added to the issue.
-        return !message.additional_kwargs?.githubIssueId;
-      });
-
-    const createCommentsPromise = messagesNotInIssue.map(async (message) => {
-      const createdIssue = await createIssueComment({
-        owner: state.targetRepository.owner,
-        repo: state.targetRepository.repo,
-        issueNumber: githubIssueId,
-        body: getMessageContentString(message.content),
-        githubToken: githubAccessToken,
-      });
-      if (!createdIssue?.id) {
-        throw new Error("Failed to create issue comment");
-      }
-      newMessages.push(
-        ...[
-          new RemoveMessage({
-            id: message.id ?? "",
-          }),
-          new HumanMessage({
-            ...message,
-            additional_kwargs: {
-              githubIssueId,
-              githubIssueCommentId: createdIssue.id,
-              ...((toolCallArgs.route as string) ===
-              "start_planner_for_followup"
-                ? {
-                    isFollowup: true,
-                  }
-                : {}),
-            },
-          }),
-        ],
-      );
-    });
-
-    await Promise.all(createCommentsPromise);
-
+  if (state.messages.filter(isHumanMessage).length > 1) {
     let newPlannerId: string | undefined;
     let goto = END;
 
@@ -369,7 +263,6 @@ export async function classifyMessage(
 
   const commandUpdate: ManagerGraphUpdate = {
     messages: newMessages,
-    ...(githubIssueId ? { githubIssueId } : {}),
   };
 
   if (

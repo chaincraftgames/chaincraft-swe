@@ -10,7 +10,6 @@ import {
   supportsParallelToolCallsParam,
 } from "../../../utils/llms/index.js";
 import { LLMTask } from "@openswe/shared/open-swe/llm-task";
-import { getMissingMessages } from "../../../utils/github/issue-messages.js";
 import { getMessageString } from "../../../utils/message/content.js";
 import { isHumanMessage } from "@langchain/core/messages";
 import { getMessageContentString } from "@openswe/shared/messages";
@@ -18,7 +17,6 @@ import { filterHiddenMessages } from "../../../utils/message/filter-hidden.js";
 import { createLogger, LogLevel } from "../../../utils/logger.js";
 import { trackCachePerformance } from "../../../utils/caching.js";
 import { getModelManager } from "../../../utils/llms/model-manager.js";
-import { shouldCreateIssue } from "../../../utils/should-create-issue.js";
 
 const logger = createLogger(LogLevel.INFO, "DetermineNeedsContext");
 
@@ -118,17 +116,10 @@ export async function determineNeedsContext(
   state: PlannerGraphState,
   config: GraphConfig,
 ): Promise<Command> {
-  const [missingMessages, model] = await Promise.all([
-    shouldCreateIssue(config) ? getMissingMessages(state, config) : [],
-    loadModel(config, LLMTask.ROUTER),
-  ]);
+  const model = await loadModel(config, LLMTask.ROUTER);
   const modelManager = getModelManager();
   const modelName = modelManager.getModelNameForTask(config, LLMTask.ROUTER);
-  if (!missingMessages.length) {
-    throw new Error(
-      "Can not determine if more context is needed if there are no missing messages.",
-    );
-  }
+  
   const modelSupportsParallelToolCallsParam = supportsParallelToolCallsParam(
     config,
     LLMTask.ROUTER,
@@ -147,7 +138,7 @@ export async function determineNeedsContext(
       role: "user",
       content: formatSystemPrompt({
         ...state,
-        messages: [...filterHiddenMessages(state.messages), ...missingMessages],
+        messages: [...filterHiddenMessages(state.messages)],
       }),
     },
   ]);
@@ -158,7 +149,6 @@ export async function determineNeedsContext(
   }
 
   const commandUpdate: PlannerGraphUpdate = {
-    messages: missingMessages,
     tokenData: trackCachePerformance(response, modelName),
   };
 

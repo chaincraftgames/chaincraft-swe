@@ -1,7 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import * as crypto from "crypto";
 import { getRepoAbsolutePath } from "@openswe/shared/git";
-import { getGitHubTokensFromConfig } from "../../utils/github-tokens.js";
 import {
   CustomRules,
   GraphConfig,
@@ -93,8 +92,6 @@ export async function initializeSandbox(
     );
   }
 
-  const { githubInstallationToken } = getGitHubTokensFromConfig(config);
-
   if (!sandboxSessionId) {
     emitStepEvent(
       {
@@ -164,9 +161,6 @@ export async function initializeSandbox(
       const pullChangesRes = await pullLatestChanges(
         absoluteRepoDir,
         existingSandbox,
-        {
-          githubInstallationToken,
-        },
       );
       if (!pullChangesRes) {
         emitStepEvent(basePullLatestChangesAction, "skipped");
@@ -285,10 +279,7 @@ export async function initializeSandbox(
   // Retry the clone command up to 3 times. Sometimes, it can timeout if the repo is large.
   const cloneRepoRes = await withRetry(
     async () => {
-      return await cloneRepo(sandbox, targetRepository, {
-        githubInstallationToken,
-        stateBranchName: branchName,
-      });
+      return await cloneRepo(sandbox, targetRepository);
     },
     { retries: 0, delay: 0 },
   );
